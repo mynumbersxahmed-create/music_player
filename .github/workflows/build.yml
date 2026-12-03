@@ -13,8 +13,29 @@ jobs:
         with:
           channel: stable
       - run: flutter create . --platforms=android --project-name music_player
-      - run: |
-          sed -i 's|<application|<uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/><uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/><application|' android/app/src/main/AndroidManifest.xml
+      - name: Setup Android
+        run: |
+          python3 - <<'PY'
+          import os
+          path = 'android/app/src/main/AndroidManifest.xml'
+          text = open(path).read()
+          names = ['READ_MEDIA_AUDIO', 'READ_EXTERNAL_STORAGE', 'WAKE_LOCK',
+                   'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK']
+          perms = ''.join(f'<uses-permission android:name="android.permission.{n}"/>' for n in names)
+          service = ('<service android:name="com.ryanheise.audioservice.AudioService" '
+                     'android:foregroundServiceType="mediaPlayback" android:exported="true">'
+                     '<intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service>'
+                     '<receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">'
+                     '<intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter></receiver>')
+          assert '".MainActivity"' in text
+          text = text.replace('".MainActivity"', '"com.ryanheise.audioservice.AudioServiceActivity"')
+          text = text.replace('<application', perms + '<application', 1)
+          text = text.replace('</application>', service + '</application>')
+          open(path, 'w').write(text)
+          os.makedirs('android/app/src/main/res/raw', exist_ok=True)
+          open('android/app/src/main/res/raw/keep.xml', 'w').write(
+              '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/*"/>')
+          PY
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
