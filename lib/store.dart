@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'audio.dart';
 
 const themeNames = ['بنفسجي', 'محيط', 'غروب', 'أسود'];
 const themeColors = [
@@ -21,6 +23,7 @@ class Music extends ChangeNotifier {
   late final player = AudioPlayer(
       audioPipeline: AudioPipeline(androidAudioEffects: [loudness, equalizer]));
   late SharedPreferences prefs;
+  Handler? handler;
 
   List<AssetEntity> all = [];
   List<AssetEntity> queue = [];
@@ -77,6 +80,11 @@ class Music extends ChangeNotifier {
       }
     });
     await player.setSpeed(speed);
+    try {
+      handler = await startNotification();
+    } catch (e) {
+      debugPrint('notification error: $e');
+    }
     await load();
   }
 
@@ -143,7 +151,15 @@ class Music extends ChangeNotifier {
     try {
       final file = await song.file;
       if (file == null) return;
-      await player.setFilePath(file.path, initialPosition: start);
+      final item = MediaItem(
+          id: song.id,
+          title: name(song),
+          album: folder(song),
+          duration: Duration(seconds: song.duration));
+      handler?.mediaItem.add(item);
+      final length =
+          await player.setFilePath(file.path, initialPosition: start);
+      handler?.mediaItem.add(item.copyWith(duration: length));
       await player.setLoopMode(repeat == 2 ? LoopMode.one : LoopMode.off);
       prefs.setString('last', song.id);
       if (autoPlay) {

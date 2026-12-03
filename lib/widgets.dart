@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'store.dart';
@@ -11,25 +10,20 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strength = [.07, .15, .27][music.glass];
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: Colors.white.withValues(alpha: .25)),
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: strength + .07),
-                  Colors.white.withValues(alpha: strength / 2)
-                ]),
-          ),
-          child: Material(type: MaterialType.transparency, child: child),
-        ),
+    // زجاج بدون BackdropFilter عشان الحركة تفضل سلسة
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: Colors.white.withValues(alpha: .25)),
+        gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: strength + .07),
+              Colors.white.withValues(alpha: strength / 2)
+            ]),
       ),
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -44,22 +38,33 @@ class Background extends StatefulWidget {
 class _BackgroundState extends State<Background>
     with SingleTickerProviderStateMixin {
   late final anim =
-      AnimationController(vsync: this, duration: const Duration(seconds: 8));
+      AnimationController(vsync: this, duration: const Duration(seconds: 4));
+  late final curve = CurvedAnimation(parent: anim, curve: Curves.easeInOut);
 
   @override
   void dispose() {
+    curve.dispose();
     anim.dispose();
     super.dispose();
   }
 
-  Widget blob(Color c, double x, double y) => Align(
-        alignment: Alignment(x, y),
-        child: Container(
-            width: 330,
-            height: 330,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [c, c.withValues(alpha: 0)]))),
+  // الدائرة بترسم مرة واحدة وبنحركها بس
+  Widget blob(Color c, Alignment at, Offset move) => Align(
+        alignment: at,
+        child: AnimatedBuilder(
+          animation: curve,
+          builder: (_, child) =>
+              Transform.translate(offset: move * curve.value, child: child),
+          child: RepaintBoundary(
+            child: Container(
+                width: 340,
+                height: 340,
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient:
+                        RadialGradient(colors: [c, c.withValues(alpha: 0)]))),
+          ),
+        ),
       );
 
   @override
@@ -72,15 +77,14 @@ class _BackgroundState extends State<Background>
           return Scaffold(
             backgroundColor: c[0],
             body: Stack(children: [
-              AnimatedBuilder(
-                animation: anim,
-                builder: (_, __) => Stack(children: [
-                  blob(c[1], -1.5 + anim.value, -0.8),
-                  blob(c[2], 1.5 - anim.value, 0),
-                  blob(c[3], -0.5, 1.2 - anim.value * .6),
+              RepaintBoundary(
+                child: Stack(children: [
+                  blob(c[1], const Alignment(-1.5, -.8), const Offset(160, 90)),
+                  blob(c[2], const Alignment(1.5, 0), const Offset(-170, -100)),
+                  blob(c[3], const Alignment(-.5, 1.2), const Offset(110, -180)),
                 ]),
               ),
-              SafeArea(child: widget.child),
+              RepaintBoundary(child: SafeArea(child: widget.child)),
             ]),
           );
         },
